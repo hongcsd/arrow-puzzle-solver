@@ -1,0 +1,48 @@
+{
+  "name": "arrow-puzzle-solver",
+  "version": "1.0.0",
+  "description": "Zero-dependency topological solver, deadlock detector, and complexity analyzer for 2D grid arrow-removal puzzles.",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "bin": {
+    "arrow-puzzle-solver": "./src/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "puzzle",
+    "arrow-puzzle",
+    "solver",
+    "topological-sort",
+    "dag",
+    "deadlock-detection",
+    "game-dev",
+    "grid-puzzle"
+  ],
+  "author": "Hong Zhang",
+  "license": "MIT",
+  "homepage": "https://arrowpuzzle.app/how-levels-are-made",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hongcsd/arrow-puzzle-solver.git"
+  },
+  "bugs": {
+    "url": "https://github.com/hongcsd/arrow-puzzle-solver/issues"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
