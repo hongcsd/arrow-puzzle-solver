@@ -5,7 +5,9 @@ import { solveArrowBoard } from "./index.js";
 const filePath = process.argv[2];
 if (!filePath || filePath === "--help" || filePath === "-h") {
   console.log("Usage: arrow-puzzle-solver <board.json>");
-  console.log("Reads a JSON board ({ width, height, arrows }) and prints solvability, clearing order, and DAG metrics.");
+  console.log(
+    "Reads a JSON board ({ width, height, arrows }) and prints solvability, clearing order, and DAG metrics."
+  );
   process.exit(filePath ? 0 : 1);
 }
 

@@ -1,7 +1,7 @@
 /**
  * arrow-puzzle-solver
- * Zero-dependency topological solver, deadlock detector, and complexity analyzer
- * for 2D grid arrow-removal puzzles.
+ * Zero-dependency topological solver, deadlock detector, move verifier,
+ * and complexity analyzer for 2D grid arrow-removal puzzles.
  *
  * MIT License — built from the verification methodology behind Arrow Puzzle (https://arrowpuzzle.app).
  */
@@ -18,7 +18,13 @@ export const DIRECTION_VECTORS = Object.freeze({
  * Throws if an arrow has no cells, an invalid direction, out-of-bounds cells, or overlapping cells.
  */
 export function indexBoard(board) {
-  if (!board || !Number.isInteger(board.width) || !Number.isInteger(board.height) || board.width <= 0 || board.height <= 0) {
+  if (
+    !board ||
+    !Number.isInteger(board.width) ||
+    !Number.isInteger(board.height) ||
+    board.width <= 0 ||
+    board.height <= 0
+  ) {
     throw new Error("Board must have positive integer width and height.");
   }
   if (!Array.isArray(board.arrows)) {
@@ -57,7 +63,9 @@ export function indexBoard(board) {
       }
       const key = `${cell.x},${cell.y}`;
       if (occupancy.has(key)) {
-        throw new Error(`Cell (${cell.x}, ${cell.y}) is occupied by both ${occupancy.get(key)} and ${arrow.id}.`);
+        throw new Error(
+          `Cell (${cell.x}, ${cell.y}) is occupied by both ${occupancy.get(key)} and ${arrow.id}.`
+        );
       }
       occupancy.set(key, arrow.id);
     }
@@ -69,6 +77,8 @@ export function indexBoard(board) {
 /**
  * Find all distinct arrow IDs lying along the raycast exit sightline from an arrow's head cell.
  * The head cell is the last element in `arrow.cells`.
+ * Note: if a bent arrow points directly back into its own body segment, its own ID is included
+ * as a self-blocker (reflecting real grid exit collision rules).
  */
 export function findBlockers(board, arrowId, indexed = null) {
   const { occupancy, byId } = indexed ?? indexBoard(board);
@@ -85,7 +95,7 @@ export function findBlockers(board, arrowId, indexed = null) {
   let y = head.y + vec.y;
   while (x >= 0 && x < board.width && y >= 0 && y < board.height) {
     const occupant = occupancy.get(`${x},${y}`);
-    if (occupant && occupant !== arrow.id) {
+    if (occupant) {
       blockers.add(occupant);
     }
     x += vec.x;
@@ -114,11 +124,100 @@ export function buildDependencyGraph(board) {
     const blockers = findBlockers(board, arrow.id, indexed);
     blockedBy[arrow.id] = blockers;
     for (const blockerId of blockers) {
-      blocks[blockerId].push(arrow.id);
+      if (blockerId !== arrow.id) {
+        blocks[blockerId].push(arrow.id);
+      }
     }
   }
 
   return { blockedBy, blocks };
+}
+
+/**
+ * Return all currently safe (unblocked) arrow IDs given an optional collection
+ * of arrow IDs that have already been cleared from the board.
+ */
+export function findSafeMoves(board, removedIds = []) {
+  const removed = removedIds instanceof Set ? removedIds : new Set(removedIds);
+  const { blockedBy } = buildDependencyGraph(board);
+  const safe = [];
+
+  for (const arrow of board.arrows) {
+    if (removed.has(arrow.id)) continue;
+    const activeBlockers = blockedBy[arrow.id].filter((id) => !removed.has(id));
+    if (activeBlockers.length === 0) {
+      safe.push(arrow.id);
+    }
+  }
+
+  return safe.sort();
+}
+
+/**
+ * Verify whether a candidate clearing order removes every arrow on the board
+ * without tapping any blocked arrow.
+ */
+export function verifyClearingOrder(board, order) {
+  if (!Array.isArray(order)) {
+    throw new Error("Clearing order must be an array of arrow IDs.");
+  }
+
+  const { blockedBy } = buildDependencyGraph(board);
+  const allIds = new Set(board.arrows.map((a) => a.id));
+  const removed = new Set();
+
+  for (let step = 0; step < order.length; step++) {
+    const id = order[step];
+    if (!allIds.has(id)) {
+      return {
+        valid: false,
+        failedStep: step,
+        arrowId: id,
+        reason: "unknown_arrow",
+        remainingBlockers: [],
+      };
+    }
+    if (removed.has(id)) {
+      return {
+        valid: false,
+        failedStep: step,
+        arrowId: id,
+        reason: "duplicate_move",
+        remainingBlockers: [],
+      };
+    }
+    const activeBlockers = blockedBy[id].filter((blockerId) => !removed.has(blockerId));
+    if (activeBlockers.length > 0) {
+      return {
+        valid: false,
+        failedStep: step,
+        arrowId: id,
+        reason: "blocked",
+        remainingBlockers: activeBlockers,
+      };
+    }
+    removed.add(id);
+  }
+
+  if (removed.size !== allIds.size) {
+    const missingArrows = board.arrows.map((a) => a.id).filter((id) => !removed.has(id));
+    return {
+      valid: false,
+      failedStep: order.length,
+      arrowId: null,
+      reason: "incomplete",
+      remainingBlockers: [],
+      missingArrows,
+    };
+  }
+
+  return {
+    valid: true,
+    failedStep: -1,
+    arrowId: null,
+    reason: null,
+    remainingBlockers: [],
+  };
 }
 
 /**
@@ -140,12 +239,11 @@ export function solveArrowBoard(board) {
     }
   }
 
+  // Deterministic lexicographical queue order for reproducible solutions
+  ready.sort();
   const initialSafeArrows = [...ready];
   const solution = [];
   let sumCandidates = 0;
-
-  // Deterministic lexicographical queue order for reproducible solutions
-  ready.sort();
 
   while (ready.length > 0) {
     sumCandidates += ready.length;

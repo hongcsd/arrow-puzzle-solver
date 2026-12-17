@@ -1,7 +1,7 @@
 {
   "name": "arrow-puzzle-solver",
-  "version": "1.0.0",
-  "description": "Zero-dependency topological solver, deadlock detector, and complexity analyzer for 2D grid arrow-removal puzzles.",
+  "version": "1.0.1",
+  "description": "Zero-dependency topological solver, deadlock detector, move verifier, and complexity analyzer for 2D grid arrow-removal puzzles.",
   "type": "module",
   "main": "./src/index.js",
   "types": "./src/index.d.ts",
@@ -25,12 +25,14 @@
   "keywords": [
     "puzzle",
     "arrow-puzzle",
+    "arrow-escape",
     "solver",
     "topological-sort",
     "dag",
     "deadlock-detection",
     "game-dev",
-    "grid-puzzle"
+    "grid-puzzle",
+    "procedural-generation"
   ],
   "author": "Hong Zhang",
   "license": "MIT",
